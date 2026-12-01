@@ -1,0 +1,49 @@
+name: Publish WorkFlow
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      WORKFLOW_PAGES: '1'
+      NUXT_APP_BASE_URL: /${{ github.event.repository.name }}/
+      NUXT_PUBLIC_API_BASE: ${{ vars.WORKFLOW_API_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/configure-pages@v5
+      - name: Verify live API and Pages origin
+        timeout-minutes: 3
+        run: |
+          case "$NUXT_PUBLIC_API_BASE" in https://*) ;; *) echo 'Set WORKFLOW_API_URL to the live HTTPS API origin'; exit 1 ;; esac
+          origin="https://${{ github.repository_owner }}.github.io"
+          curl --fail --silent --show-error --retry 2 --max-time 90 \
+            --header "Origin: $origin" --dump-header api-headers.txt \
+            "$NUXT_PUBLIC_API_BASE/api/requests?page=1" | jq -e '.items | length > 0'
+          grep -iF "access-control-allow-origin: $origin" api-headers.txt
+          curl --fail --silent --show-error --max-time 30 \
+            "$NUXT_PUBLIC_API_BASE/api/requests/1042" | jq -e '.id == 1042'
+      - name: Build static frontend
+        run: |
+          case "$NUXT_PUBLIC_API_BASE" in https://*) ;; *) echo 'Set WORKFLOW_API_URL to the live HTTPS API origin'; exit 1 ;; esac
+          corepack pnpm@11.25.0 install --frozen-lockfile
+          corepack pnpm@11.25.0 generate
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .output/public
+      - uses: actions/deploy-pages@v4
+        id: deployment
