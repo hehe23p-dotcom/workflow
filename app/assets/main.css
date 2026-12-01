@@ -19,6 +19,3 @@
   .filters.filters--reduced { grid-template-columns: minmax(0, 1fr) 180px 180px; }
   .filters.filters--reduced > .field:first-child { grid-column: auto; }
 }
-script, style, link, meta, title {
-  display: none !important;
-}
