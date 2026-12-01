@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: workflow-level2-api
+    runtime: node
+    plan: free
+    buildCommand: corepack pnpm@11.25.0 install --frozen-lockfile && corepack pnpm@11.25.0 build
+    startCommand: node .output/server/index.mjs
+    healthCheckPath: /api/categories
+    envVars:
+      - key: NODE_VERSION
+        value: '24.22.3'
